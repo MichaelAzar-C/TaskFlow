@@ -5,11 +5,12 @@
 TaskFlow is made of three apps talking to one API:
 
 - a secure **REST API** built with **Express + MongoDB**
-- a **React** admin dashboard for managing projects and tasks
+- a **React** admin dashboard for managing users, projects and tasks
 - a **Next.js** public site with a landing page, sign-up, and a read-only dashboard
 
-Users sign up with email and password, receive a JWT, and manage their own projects and the tasks
-inside them. Every record is scoped to its owner — you can only ever see and touch your own data.
+Users sign up with email and password and receive a JWT. There are two roles: **admins** manage all
+users, projects and tasks from the admin dashboard, and **members** follow the projects assigned to
+them on the public site, which is read-only.
 
 <p align="left">
   <img alt="Node.js" src="https://img.shields.io/badge/Node.js-339933?style=flat&logo=node.js&logoColor=white">
@@ -50,30 +51,30 @@ inside them. Every record is scoped to its owner — you can only ever see and t
 **Backend API**
 - 🔐 Email + password registration and login, passwords hashed with **bcrypt**
 - 🎟️ Stateless **JWT** sessions (`Bearer` tokens, configurable expiry)
-- 🛡️ `protect` middleware guarding every project and task route
-- 📁 Full **CRUD** for projects, scoped to the logged-in owner
-- ✅ Full **CRUD** for tasks, with ownership derived from the parent project
+- 🛡️ `protect` middleware guarding every user, project and task route, with `requireAdmin` on every change
+- 📁 Full **CRUD** for projects; admins see all of them, members only their own
+- ✅ Full **CRUD** for tasks, with visibility derived from the parent project
+- 👥 **User management** (create, edit, delete, change role), admin only
 - 🧹 Deleting a project **cascades** to its tasks, so no orphaned records are left behind
 - 🧱 **Rate limiting** on login and registration against brute-force attempts
 - 🧾 Schema-level **validation** with clear, human-readable error messages
 - 🚦 Server only starts listening **after** MongoDB connects, so there's no window where the API answers without a database
 
 **Admin dashboard** (React)
-- 🔑 Login page that stores the JWT and redirects into the app
+- 🔑 Admin-only login: members are refused
 - 🧭 Persistent sidebar layout with active-link highlighting and logout
-- 🚧 `ProtectedRoute` wrapper — no token, no dashboard
+- 🚧 `ProtectedRoute` wrapper — no admin session, no dashboard
 - 📊 Dashboard with live counts (projects, tasks, to-do / in-progress / done) and a recent-tasks list
-- 📝 Projects and Tasks pages with inline create / edit / delete, loading and saving states, client-side validation, and empty-state guidance
+- 📝 Users, Projects and Tasks pages with create / edit / delete, project owner selection, success messages, a phone-friendly layout, loading and saving states, client-side validation, and empty-state guidance
 - 🤝 Axios instance that attaches the token to every call, and logs the user out automatically when the token expires
 
 **Public site** (Next.js)
 - 🏠 Responsive landing page, About page, and custom 404
 - ✍️ Sign-up and login pages
-- 📂 Dashboard of the user's projects, each linking to a **dynamic detail page** (`/projects/[id]`) with tasks grouped by status
+- 📂 Dashboard of the user's projects with progress bars, each linking to a **dynamic detail page** (`/projects/[id]`) with tasks in three status columns
 - 🔄 Navbar and pages stay in sync with login state, including across browser tabs
 - 📱 Mobile navigation menu, keyboard-visible focus styles, and a skip-to-content link
 - 🔎 SEO metadata, `robots.txt` and `sitemap.xml`, with private pages marked `noindex`
-- 💯 Lighthouse (landing page): Performance 98 · Accessibility 100 · Best Practices 100 · SEO 91
 
 ---
 
@@ -110,11 +111,12 @@ flowchart LR
         DSH["Dashboard"]
         PRJ["Projects"]
         TSK["Tasks"]
+        USR["Users"]
         AX["axios instance<br/>request interceptor<br/>adds Bearer token"]
 
         LP --> PR --> AL
-        AL --> DSH & PRJ & TSK
-        DSH & PRJ & TSK --> AX
+        AL --> DSH & PRJ & TSK & USR
+        DSH & PRJ & TSK & USR --> AX
         LP --> AX
     end
 
@@ -134,12 +136,17 @@ flowchart LR
         AUTHR["/api/auth"]
         PROJR["/api/projects"]
         TASKR["/api/tasks"]
+        USERR["/api/users"]
+        ADM["requireAdmin<br/>on changes and /users"]
+        UC["userController"]
         MW["protect middleware<br/>verify JWT → req.user"]
         AC["authController"]
         PC["projectController"]
         TC["taskController"]
 
-        SRV --> AUTHR & PROJR & TASKR
+        SRV --> AUTHR & PROJR & TASKR & USERR
+        USERR --> MW
+        MW --> ADM --> UC
         AUTHR --> AC
         PROJR --> MW --> PC
         TASKR --> MW --> TC
@@ -158,6 +165,7 @@ flowchart LR
     PC --> P
     TC --> T
     TC --> P
+    UC --> U
     MW --> U
 ```
 
@@ -266,18 +274,20 @@ sequenceDiagram
 
 ## Authorization model
 
-Authentication proves *who you are*; these checks decide *what you may touch*.
+Authentication proves *who you are*; your role decides *what you may do*.
 
-| Resource | Rule | On violation |
+| Action | Admin | Member |
 | --- | --- | --- |
-| `GET /api/projects` | Query is filtered to `{ owner: req.user._id }` | Other users' projects are simply never returned |
-| `GET/PUT/DELETE /api/projects/:id` | `project.owner` must equal `req.user._id` | `403 Forbidden` |
-| `POST /api/tasks` | The target `project` must be owned by the caller | `403 Forbidden` |
-| `GET /api/tasks` | Tasks are fetched only for projects the caller owns | Foreign tasks are never returned |
-| `GET/PUT/DELETE /api/tasks/:id` | The task's parent project must be owned by the caller | `403 Forbidden` |
-| `DELETE /api/projects/:id` | Owner only; the project's tasks are deleted with it | `403 Forbidden` |
-| Any protected route without a valid token | `protect` rejects before the controller runs | `401 Not authorized` |
-| Any `/:id` route with a malformed ID | `validateObjectId` rejects before the database is queried | `400 Invalid ID format` |
+| View projects and tasks | All | Only projects they own, and their tasks |
+| Create, update, delete projects and tasks | Yes | `403 Admins only` |
+| Choose or change a project's owner | Yes | No |
+| Manage users (`/api/users`) | Yes | `403 Admins only` |
+| Sign in to the admin dashboard | Yes | Refused |
+
+Safeguards: an admin cannot delete their own account or remove their own admin role, and a user who
+still owns projects cannot be deleted. Registration ignores any `role` sent in the request, so nobody
+can sign themselves up as an admin. A request without a valid token gets `401`, and a malformed `:id`
+gets `400` before the database is queried.
 
 Passwords are stored as bcrypt hashes (10 salt rounds) and the `password` field is marked
 `select: false`, so it never leaks into a normal query result — the login handler opts in explicitly
@@ -291,7 +301,8 @@ with `.select("+password")`.
 | --- | --- |
 | Password brute-forcing | `express-rate-limit`: 10 requests per 15 minutes per IP on `/api/auth`, 200 on the rest → `429` |
 | Weak passwords | Minimum length enforced **on the server** by the schema, not just in the browser |
-| Spoofed ownership | `owner` is always taken from the verified token, never from the request body |
+| Privilege escalation | Registration never reads `role`; only an admin (or the `create-admin` script) can grant it |
+| Unauthorised changes | `requireAdmin` on every write, enforced by the API and not only by the UI |
 | NoSQL operator injection (`{"email": {"$gt": ""}}`) | Auth inputs are coerced to plain strings before querying |
 | Leaking internals in errors | `utils/handleError.js` turns validation errors into clear `400`s and hides unexpected errors behind a generic `500` |
 | Oversized or malformed bodies | JSON bodies capped at 10 kB (`413`); malformed JSON returns a clean `400` |
@@ -318,15 +329,16 @@ TaskFlow/
 │   │   ├── Project.js            # Schema with owner → User
 │   │   └── Task.js               # Schema with project → Project, assignee → User
 │   ├── middleware/
-│   │   ├── auth.js               # protect: verifies the JWT and loads req.user
+│   │   ├── auth.js               # protect (JWT → req.user) and requireAdmin
 │   │   ├── rateLimiter.js        # authLimiter + apiLimiter
 │   │   └── validateObjectId.js   # 400 for malformed :id params
 │   ├── utils/
 │   │   └── handleError.js        # Maps errors to safe, readable API responses
 │   ├── controllers/
 │   │   ├── authController.js     # register · login · getMe
-│   │   ├── projectController.js  # CRUD + ownership checks + cascade delete
-│   │   └── taskController.js     # CRUD + ownsProject() helper
+│   │   ├── projectController.js  # CRUD + owner selection + cascade delete
+│   │   └── taskController.js     # CRUD + canViewProject() helper
+│   │   └── userController.js     # User management (admin only)
 │   └── routes/
 │       ├── authRoutes.js         # /api/auth
 │       ├── projectRoutes.js      # /api/projects  (all protected)
@@ -338,7 +350,7 @@ TaskFlow/
 │       ├── App.js                # Router, Sidebar, AdminLayout, route tree
 │       ├── api/axios.js          # Client + auth interceptor + auto-logout on 401
 │       ├── components/ProtectedRoute.jsx
-│       └── pages/                # Login · Dashboard · Projects · Tasks
+│       └── pages/                # Login · Dashboard · Projects · Tasks · Users
 │
 ├── frontend/                     # ── Public site (Next.js App Router) ─────
 │   ├── .env.example              # NEXT_PUBLIC_API_URL, NEXT_PUBLIC_SITE_URL
@@ -352,6 +364,7 @@ TaskFlow/
 │       ├── components/           # AuthNav · MobileNav · ProjectCard · TaskItem · StatusBadge
 │       └── lib/                  # api.js (fetch wrapper) · useRequireAuth.js
 │
+├── scripts/create-admin.js       # Creates or promotes an admin
 └── docs/                         # Postman collection + environment
 ```
 
@@ -361,7 +374,7 @@ TaskFlow/
 
 ### Prerequisites
 
-- **Node.js** 18 or newer
+- **Node.js** 20 or newer
 - A **MongoDB** database — a local `mongod` instance or a free MongoDB Atlas cluster
 
 ### 1. Clone the repository
@@ -408,12 +421,7 @@ npm run dev -- -p 3001
 
 The public site opens on `http://localhost:3001`.
 
-### 5. Create your first account
-
-Go to `http://localhost:3001/register` and sign up. The same credentials work on the admin
-dashboard at `http://localhost:3000/login`, where you can create projects and tasks.
-
-### Create an admin account
+### 5. Create the admin account
 
 From the project root, with `MONGO_URI` set in `.env`:
 
@@ -421,16 +429,20 @@ From the project root, with `MONGO_URI` set in `.env`:
 npm run create-admin
 ```
 
-Enter an email. A new email creates an admin account (you are asked for a name and password);
-an existing account is promoted to `admin`, and you can set a new password or press Enter to keep it. Credentials are typed at the
-prompt and never stored in the repository.
+Enter an email. A new email creates an admin account (you are asked for a name and password); an
+existing account is promoted to `admin`, and you can set a new password or press Enter to keep it.
+Credentials are typed at the prompt and never stored in the repository.
+
+Sign in at `http://localhost:3000/login` to manage users, projects and tasks. Members sign up at
+`http://localhost:3001/register` and see the projects an admin assigns to them.
 
 ### Testing the API with Postman
 
 Import `docs/TaskFlow API.postman_collection.json` and `docs/TaskFlow Local.postman_environment.json`,
-select the **TaskFlow Local** environment, and run **Login** first — it stores the token
-automatically. The collection includes negative cases (`401` without a token, `403` for a project
-you don't own, ignored owner spoofing).
+select the **TaskFlow Local** environment, and set `adminEmail` and `adminPassword` to your admin
+account. Then run the whole collection **in order**: it covers every endpoint, checks the refused
+cases (`401`, `403`, `409`) and deletes the data it creates. Don't export the environment back into
+the repository with your password in it.
 
 ### Production builds
 
@@ -507,10 +519,10 @@ a page like `/projects` doesn't 404 on the static host.
 ## API reference
 
 Base URL: `http://localhost:5000/api`
-🔒 = requires `Authorization: Bearer <token>`
+🔒 = requires `Authorization: Bearer <token>` · 👑 = admin only
 
 Common responses on every route: `400` for validation errors or a malformed `:id`, `401` without a
-valid token, `403` for a record you don't own, `404` when a record doesn't exist, `429` when rate
+valid token, `403` when your role or ownership doesn't allow it, `404` when a record doesn't exist, `429` when rate
 limited.
 
 ### Auth
@@ -521,25 +533,35 @@ limited.
 | `POST` | `/auth/login` | `email`, `password` | Returns the user + token. `401` on bad credentials. |
 | `GET` | 🔒 `/auth/me` | — | Returns the currently authenticated user. |
 
+### Users — all 🔒 👑
+
+| Method | Endpoint | Body | Description |
+| --- | --- | --- | --- |
+| `GET` | `/users` | — | Lists all users (never includes passwords). |
+| `GET` | `/users/:id` | — | One user. |
+| `POST` | `/users` | `name`, `email`, `password`, `role?` | Creates a member or admin. |
+| `PUT` | `/users/:id` | `name?`, `email?`, `password?`, `role?` | Updates a user. |
+| `DELETE` | `/users/:id` | — | Deletes a user. `409` while they still own projects. |
+
 ### Projects — all 🔒
 
 | Method | Endpoint | Body | Description |
 | --- | --- | --- | --- |
-| `POST` | `/projects` | `name`, `description` | Creates a project owned by the caller. |
-| `GET` | `/projects` | — | Lists the caller's projects. |
-| `GET` | `/projects/:id` | — | One project. `403` if not the owner, `404` if missing. |
-| `PUT` | `/projects/:id` | `name?`, `description?` | Partial update of the owned project. |
-| `DELETE` | `/projects/:id` | — | Deletes the owned project **and all of its tasks**. |
+| `POST` | 👑 `/projects` | `name`, `description?`, `owner?` | Creates a project. The owner defaults to the caller. |
+| `GET` | `/projects` | — | Admin: all projects. Member: their own. |
+| `GET` | `/projects/:id` | — | One project. |
+| `PUT` | 👑 `/projects/:id` | `name?`, `description?`, `owner?` | Partial update. |
+| `DELETE` | 👑 `/projects/:id` | — | Deletes the project **and all of its tasks**. |
 
 ### Tasks — all 🔒
 
 | Method | Endpoint | Body | Description |
 | --- | --- | --- | --- |
-| `POST` | `/tasks` | `title`, `description`, `status`, `project`, `assignee?` | Creates a task in a project the caller owns. `400` if `project` is missing. |
-| `GET` | `/tasks` | — | Lists every task across the caller's projects, with `project` and `assignee` populated. |
+| `POST` | 👑 `/tasks` | `title`, `project`, `description?`, `status?`, `assignee?` | Creates a task in a project. |
+| `GET` | `/tasks` | — | Admin: all tasks. Member: tasks in their projects. |
 | `GET` | `/tasks/:id` | — | One task, populated. |
-| `PUT` | `/tasks/:id` | `title?`, `description?`, `status?`, `assignee?` | Partial update. |
-| `DELETE` | `/tasks/:id` | — | Deletes the task. |
+| `PUT` | 👑 `/tasks/:id` | `title?`, `description?`, `status?`, `assignee?` | Partial update. |
+| `DELETE` | 👑 `/tasks/:id` | — | Deletes the task. |
 
 <details>
 <summary><strong>Example: create a task</strong></summary>
@@ -621,7 +643,15 @@ gitGraph
 | --- | --- |
 | **Day 1** | Public registration page, then a full end-to-end run: sign up on the public site, create data in the admin dashboard, see it appear on the public site. |
 | **Day 2** | Bug hunt and hardening: server-side password rules, rate limiting, ID validation, cascade delete, required relationships, centralised error handling, CORS allowlist, body size limit, operator-injection guard, and auto-logout on expired tokens in both front ends. |
-| **Day 3** | Production readiness: security headers with `helmet`, one-day token lifetime, verified both production builds (admin under `CI=true`), a deployment checklist, and an SPA fallback for the admin's static host. Scanned the git history to confirm no secret was ever committed. |
+| **Day 3** | Production readiness: security headers with `helmet`, one-day token lifetime, verified both production builds (admin under `CI=true`), a deployment checklist, and an SPA fallback for the admin's static host. |
+
+### After Week 4 — roles and redesign
+
+| Area | What was done |
+| --- | --- |
+| **Roles** | Admin-only changes in the API, user management endpoints and page, project owner selection, and the `create-admin` script. |
+| **Design** | Redesigned the admin dashboard and public site with one shared look. |
+| **Maintenance** | Updated dependencies with known vulnerabilities and rewrote the Postman collection. |
 
 ---
 
@@ -646,7 +676,7 @@ Deliberate trade-offs for a four-week project, and what production would do inst
 - [x] **Token expiry handling** — auto-logout on a `401`
 - [ ] **Deployment** — API, both front ends and the database online
 - [ ] **Assignee picker** — `Task.assignee` is modelled but not yet settable from the dashboard
-- [ ] **Role-based access** — `User.role` (`admin` / `member`) is stored but not yet enforced
+- [x] **Role-based access** — admins manage everything, members view their own work
 - [ ] **Team membership** — share a project with other users instead of strict single ownership
 - [ ] **Kanban board** — drag tasks between `todo` / `in-progress` / `done`
 - [ ] **Due dates & priorities** on tasks
