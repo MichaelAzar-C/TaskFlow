@@ -1,17 +1,14 @@
 import { useState, useEffect } from "react";
+import { Link } from "react-router-dom";
 import api from "../api/axios";
+import StatusBadge from "../components/StatusBadge";
 
-function StatCard({ label, value }) {
+function StatCard({ label, value, to }) {
   return (
-    <div style={{
-      border: "1px solid #ddd",
-      borderRadius: 8,
-      padding: "16px 20px",
-      minWidth: 140,
-    }}>
-      <div style={{ fontSize: 28, fontWeight: "bold" }}>{value}</div>
-      <div style={{ color: "#666", fontSize: 14 }}>{label}</div>
-    </div>
+    <Link to={to} className="card stat">
+      <strong>{value}</strong>
+      <span>{label}</span>
+    </Link>
   );
 }
 
@@ -41,36 +38,42 @@ function Dashboard() {
 
   const countByStatus = (status) => tasks.filter((t) => t.status === status).length;
 
-  if (loading) return <p>Loading...</p>;
-  if (error) return <p style={{ color: "crimson" }}>{error}</p>;
+  if (loading) return <p className="empty">Loading...</p>;
+  if (error) return <p className="alert error" role="alert">{error}</p>;
 
   return (
     <div>
-      <h2>Dashboard</h2>
+      <h1 className="page-title">Dashboard</h1>
+      <p className="page-sub">An overview of every project and task.</p>
 
-      <div style={{ display: "flex", gap: 16, flexWrap: "wrap", marginBottom: 30 }}>
-        <StatCard label="Projects" value={projects.length} />
-        <StatCard label="Tasks" value={tasks.length} />
-        <StatCard label="To do" value={countByStatus("todo")} />
-        <StatCard label="In progress" value={countByStatus("in-progress")} />
-        <StatCard label="Done" value={countByStatus("done")} />
+      <div className="stats">
+        <StatCard label="Projects" value={projects.length} to="/projects" />
+        <StatCard label="Tasks" value={tasks.length} to="/tasks" />
+        <StatCard label="To do" value={countByStatus("todo")} to="/tasks" />
+        <StatCard label="In progress" value={countByStatus("in-progress")} to="/tasks" />
+        <StatCard label="Done" value={countByStatus("done")} to="/tasks" />
       </div>
 
-      <h3>Recent tasks</h3>
-      {tasks.length === 0 ? (
-        <p>No tasks yet.</p>
-      ) : (
-        <ul>
-          {tasks.slice(-5).reverse().map((t) => (
-            <li key={t._id} style={{ marginBottom: 6 }}>
-              {t.title} — <span style={{ color: "#666" }}>{t.project?.name || "—"}</span>{" "}
-              <em>({t.status})</em>
-            </li>
-          ))}
-        </ul>
-      )}
+      <section className="card">
+        <h2>Recent tasks</h2>
+        {tasks.length === 0 ? (
+          <p className="empty">No tasks yet.</p>
+        ) : (
+          <table className="table">
+            <tbody>
+              {tasks.slice(-5).reverse().map((t) => (
+                <tr key={t._id}>
+                  <td><strong>{t.title}</strong></td>
+                  <td data-label="Project">{t.project?.name || "—"}</td>
+                  <td><StatusBadge status={t.status} /></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </section>
     </div>
   );
 }
 
-export default Dashboard;
+export default Dashboard;

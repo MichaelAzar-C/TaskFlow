@@ -422,7 +422,7 @@ npm run create-admin
 ```
 
 Enter an email. A new email creates an admin account (you are asked for a name and password);
-an existing account is promoted to `admin` and keeps its password. Credentials are typed at the
+an existing account is promoted to `admin`, and you can set a new password or press Enter to keep it. Credentials are typed at the
 prompt and never stored in the repository.
 
 ### Testing the API with Postman

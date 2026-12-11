@@ -1,5 +1,7 @@
 import { useState, useEffect } from "react";
 import api from "../api/axios";
+import StatusBadge, { STATUS_LABELS } from "../components/StatusBadge";
+import Alerts, { useNotice } from "../components/Alerts";
 
 const STATUSES = ["todo", "in-progress", "done"];
 
@@ -8,6 +10,7 @@ function Tasks() {
   const [projects, setProjects] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [notice, setNotice] = useNotice();
 
   // form state
   const [title, setTitle] = useState("");
@@ -78,6 +81,7 @@ function Tasks() {
           project: projectId,
         });
       }
+      setNotice(editingId ? "Task updated" : "Task added");
       resetForm();
       await loadData();
     } catch (err) {
@@ -88,6 +92,7 @@ function Tasks() {
   };
 
   const startEdit = (task) => {
+    window.scrollTo({ top: 0, behavior: "smooth" });
     setEditingId(task._id);
     setTitle(task.title);
     setDescription(task.description || "");
@@ -101,6 +106,8 @@ function Tasks() {
 
     try {
       await api.delete(`/tasks/${id}`);
+      setError("");
+      setNotice("Task deleted");
       await loadData();
     } catch (err) {
       setError(err.response?.data?.message || "Could not delete task");
@@ -109,97 +116,94 @@ function Tasks() {
 
   return (
     <div>
-      <h2>Tasks</h2>
+      <h1 className="page-title">Tasks</h1>
+      <p className="page-sub">Every task belongs to a project.</p>
+
+      <Alerts error={error} notice={notice} />
 
       {projects.length === 0 && !loading && (
-        <p style={{ color: "#666" }}>
-          Create a project first — every task must belong to one.
-        </p>
+        <p className="alert error">Create a project first — every task must belong to one.</p>
       )}
 
-      <form onSubmit={handleSubmit} style={{ marginBottom: 30 }}>
-        <input
-          placeholder="Task title"
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-          required
-          style={{ padding: 8, marginRight: 8 }}
-        />
-        <input
-          placeholder="Description"
-          value={description}
-          onChange={(e) => setDescription(e.target.value)}
-          style={{ padding: 8, marginRight: 8, width: 200 }}
-        />
-        <select
-          value={status}
-          onChange={(e) => setStatus(e.target.value)}
-          style={{ padding: 8, marginRight: 8 }}
-        >
-          {STATUSES.map((s) => (
-            <option key={s} value={s}>{s}</option>
-          ))}
-        </select>
+      <section className="card">
+        <h2>{editingId ? "Edit task" : "New task"}</h2>
+        <form onSubmit={handleSubmit} className="form-grid">
+          <label className="field">
+            Title
+            <input value={title} onChange={(e) => setTitle(e.target.value)} required />
+          </label>
+          <label className="field wide">
+            Description
+            <input value={description} onChange={(e) => setDescription(e.target.value)} />
+          </label>
+          <label className="field">
+            Status
+            <select value={status} onChange={(e) => setStatus(e.target.value)}>
+              {STATUSES.map((s) => (
+                <option key={s} value={s}>{STATUS_LABELS[s]}</option>
+              ))}
+            </select>
+          </label>
+          {!editingId && (
+            <label className="field">
+              Project
+              <select value={projectId} onChange={(e) => setProjectId(e.target.value)} required>
+                <option value="">Select project</option>
+                {projects.map((p) => (
+                  <option key={p._id} value={p._id}>{p.name}</option>
+                ))}
+              </select>
+            </label>
+          )}
+          <div className="actions">
+            <button type="submit" disabled={saving} className="btn primary">
+              {saving ? "Saving..." : editingId ? "Save changes" : "Add task"}
+            </button>
+            {editingId && (
+              <button type="button" onClick={resetForm} className="btn">
+                Cancel
+              </button>
+            )}
+          </div>
+        </form>
+      </section>
 
-        {!editingId && (
-          <select
-            value={projectId}
-            onChange={(e) => setProjectId(e.target.value)}
-            required
-            style={{ padding: 8, marginRight: 8 }}
-          >
-            <option value="">Select project</option>
-            {projects.map((p) => (
-              <option key={p._id} value={p._id}>{p.name}</option>
-            ))}
-          </select>
-        )}
-
-        <button type="submit" disabled={saving} style={{ padding: 8 }}>
-          {saving ? "Saving..." : editingId ? "Update" : "Add task"}
-        </button>
-        {editingId && (
-          <button type="button" onClick={resetForm} style={{ padding: 8, marginLeft: 8 }}>
-            Cancel
-          </button>
-        )}
-      </form>
-
-      {error && <p style={{ color: "crimson" }}>{error}</p>}
-
-      {loading ? (
-        <p>Loading...</p>
-      ) : tasks.length === 0 ? (
-        <p>No tasks yet.</p>
-      ) : (
-        <table style={{ borderCollapse: "collapse", width: "100%" }}>
-          <thead>
-            <tr style={{ background: "#eee", textAlign: "left" }}>
-              <th style={{ padding: 8 }}>Title</th>
-              <th style={{ padding: 8 }}>Project</th>
-              <th style={{ padding: 8 }}>Status</th>
-              <th style={{ padding: 8 }}>Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            {tasks.map((t) => (
-              <tr key={t._id} style={{ borderBottom: "1px solid #ddd" }}>
-                <td style={{ padding: 8 }}>{t.title}</td>
-                <td style={{ padding: 8 }}>{t.project?.name || "—"}</td>
-                <td style={{ padding: 8 }}>{t.status}</td>
-                <td style={{ padding: 8 }}>
-                  <button onClick={() => startEdit(t)} style={{ marginRight: 8 }}>
-                    Edit
-                  </button>
-                  <button onClick={() => handleDelete(t._id)}>Delete</button>
-                </td>
+      <section className="card">
+        <h2>All tasks ({tasks.length})</h2>
+        {loading ? (
+          <p className="empty">Loading...</p>
+        ) : tasks.length === 0 ? (
+          <p className="empty">No tasks yet.</p>
+        ) : (
+          <table className="table">
+            <thead>
+              <tr>
+                <th>Title</th>
+                <th>Project</th>
+                <th>Status</th>
+                <th aria-label="Actions" />
               </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
+            </thead>
+            <tbody>
+              {tasks.map((t) => (
+                <tr key={t._id}>
+                  <td><strong>{t.title}</strong></td>
+                  <td data-label="Project">{t.project?.name || "—"}</td>
+                  <td data-label="Status"><StatusBadge status={t.status} /></td>
+                  <td>
+                    <div className="actions">
+                      <button onClick={() => startEdit(t)} className="btn small">Edit</button>
+                      <button onClick={() => handleDelete(t._id)} className="btn small danger">Delete</button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </section>
     </div>
   );
 }
 
-export default Tasks;
+export default Tasks;

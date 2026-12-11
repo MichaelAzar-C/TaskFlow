@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import api from "../api/axios";
+import Alerts, { useNotice } from "../components/Alerts";
 
 const emptyForm = { name: "", email: "", password: "", role: "member" };
 
@@ -7,6 +8,7 @@ function Users() {
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [notice, setNotice] = useNotice();
 
   // form state
   const [form, setForm] = useState(emptyForm);
@@ -62,6 +64,7 @@ function Users() {
       } else {
         await api.post("/users", body);
       }
+      setNotice(editingId ? "User updated" : "User added");
       resetForm();
       await loadUsers();
     } catch (err) {
@@ -72,6 +75,7 @@ function Users() {
   };
 
   const startEdit = (user) => {
+    window.scrollTo({ top: 0, behavior: "smooth" });
     setEditingId(user._id);
     setForm({ name: user.name, email: user.email, password: "", role: user.role });
     setError("");
@@ -82,6 +86,7 @@ function Users() {
 
     try {
       await api.delete(`/users/${id}`);
+      setNotice("User deleted");
       setError("");
       await loadUsers();
     } catch (err) {
@@ -91,80 +96,86 @@ function Users() {
 
   return (
     <div>
-      <h2>Users</h2>
+      <h1 className="page-title">Users</h1>
+      <p className="page-sub">Admins can manage everything. Members can only view their own work.</p>
 
-      <form onSubmit={handleSubmit} style={{ marginBottom: 30 }}>
-        <input
-          placeholder="Name"
-          value={form.name}
-          onChange={setField("name")}
-          required
-          style={{ padding: 8, marginRight: 8 }}
-        />
-        <input
-          type="email"
-          placeholder="Email"
-          value={form.email}
-          onChange={setField("email")}
-          required
-          style={{ padding: 8, marginRight: 8, width: 220 }}
-        />
-        <input
-          type="password"
-          placeholder={editingId ? "New password (optional)" : "Password"}
-          value={form.password}
-          onChange={setField("password")}
-          required={!editingId}
-          autoComplete="new-password"
-          style={{ padding: 8, marginRight: 8, width: 200 }}
-        />
-        <select value={form.role} onChange={setField("role")} style={{ padding: 8, marginRight: 8 }}>
-          <option value="member">Member</option>
-          <option value="admin">Admin</option>
-        </select>
-        <button type="submit" disabled={saving} style={{ padding: 8 }}>
-          {saving ? "Saving..." : editingId ? "Update" : "Add user"}
-        </button>
-        {editingId && (
-          <button type="button" onClick={resetForm} style={{ padding: 8, marginLeft: 8 }}>
-            Cancel
-          </button>
-        )}
-      </form>
+      <Alerts error={error} notice={notice} />
 
-      {error && <p style={{ color: "crimson" }}>{error}</p>}
+      <section className="card">
+        <h2>{editingId ? "Edit user" : "New user"}</h2>
+        <form onSubmit={handleSubmit} className="form-grid">
+          <label className="field">
+            Name
+            <input value={form.name} onChange={setField("name")} required />
+          </label>
+          <label className="field">
+            Email
+            <input type="email" value={form.email} onChange={setField("email")} required />
+          </label>
+          <label className="field">
+            {editingId ? "New password (optional)" : "Password (8+ characters)"}
+            <input
+              type="password"
+              value={form.password}
+              onChange={setField("password")}
+              required={!editingId}
+              autoComplete="new-password"
+            />
+          </label>
+          <label className="field">
+            Role
+            <select value={form.role} onChange={setField("role")}>
+              <option value="member">Member</option>
+              <option value="admin">Admin</option>
+            </select>
+          </label>
+          <div className="actions">
+            <button type="submit" disabled={saving} className="btn primary">
+              {saving ? "Saving..." : editingId ? "Save changes" : "Add user"}
+            </button>
+            {editingId && (
+              <button type="button" onClick={resetForm} className="btn">
+                Cancel
+              </button>
+            )}
+          </div>
+        </form>
+      </section>
 
-      {loading ? (
-        <p>Loading...</p>
-      ) : users.length === 0 ? (
-        <p>No users to show.</p>
-      ) : (
-        <table style={{ borderCollapse: "collapse", width: "100%" }}>
-          <thead>
-            <tr style={{ background: "#eee", textAlign: "left" }}>
-              <th style={{ padding: 8 }}>Name</th>
-              <th style={{ padding: 8 }}>Email</th>
-              <th style={{ padding: 8 }}>Role</th>
-              <th style={{ padding: 8 }}>Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            {users.map((u) => (
-              <tr key={u._id} style={{ borderBottom: "1px solid #ddd" }}>
-                <td style={{ padding: 8 }}>{u.name}</td>
-                <td style={{ padding: 8 }}>{u.email}</td>
-                <td style={{ padding: 8 }}>{u.role}</td>
-                <td style={{ padding: 8 }}>
-                  <button onClick={() => startEdit(u)} style={{ marginRight: 8 }}>
-                    Edit
-                  </button>
-                  <button onClick={() => handleDelete(u._id)}>Delete</button>
-                </td>
+      <section className="card">
+        <h2>All users ({users.length})</h2>
+        {loading ? (
+          <p className="empty">Loading...</p>
+        ) : users.length === 0 ? (
+          <p className="empty">No users to show.</p>
+        ) : (
+          <table className="table">
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>Email</th>
+                <th>Role</th>
+                <th aria-label="Actions" />
               </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
+            </thead>
+            <tbody>
+              {users.map((u) => (
+                <tr key={u._id}>
+                  <td><strong>{u.name}</strong></td>
+                  <td data-label="Email">{u.email}</td>
+                  <td data-label="Role"><span className={`badge ${u.role}`}>{u.role}</span></td>
+                  <td>
+                    <div className="actions">
+                      <button onClick={() => startEdit(u)} className="btn small">Edit</button>
+                      <button onClick={() => handleDelete(u._id)} className="btn small danger">Delete</button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </section>
     </div>
   );
 }

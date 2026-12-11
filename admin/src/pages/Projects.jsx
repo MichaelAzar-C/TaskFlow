@@ -1,10 +1,12 @@
 import { useState, useEffect } from "react";
 import api from "../api/axios";
+import Alerts, { useNotice } from "../components/Alerts";
 
 function Projects() {
   const [projects, setProjects] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [notice, setNotice] = useNotice();
 
   // form state
   const [name, setName] = useState("");
@@ -67,6 +69,7 @@ function Projects() {
       } else {
         await api.post("/projects", body);
       }
+      setNotice(editingId ? "Project updated" : "Project added");
       resetForm();
       await loadProjects();
     } catch (err) {
@@ -77,6 +80,7 @@ function Projects() {
   };
 
   const startEdit = (project) => {
+    window.scrollTo({ top: 0, behavior: "smooth" });
     setEditingId(project._id);
     setName(project.name);
     setDescription(project.description || "");
@@ -85,10 +89,12 @@ function Projects() {
   };
 
   const handleDelete = async (id) => {
-    if (!window.confirm("Delete this project?")) return;
+    if (!window.confirm("Delete this project and all of its tasks?")) return;
 
     try {
       await api.delete(`/projects/${id}`);
+      setError("");
+      setNotice("Project deleted");
       await loadProjects();
     } catch (err) {
       setError(err.response?.data?.message || "Could not delete project");
@@ -97,78 +103,80 @@ function Projects() {
 
   return (
     <div>
-      <h2>Projects</h2>
+      <h1 className="page-title">Projects</h1>
+      <p className="page-sub">Create projects and choose who they belong to.</p>
 
-      <form onSubmit={handleSubmit} style={{ marginBottom: 30 }}>
-        <input
-          placeholder="Project name"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          required
-          style={{ padding: 8, marginRight: 8 }}
-        />
-        <input
-          placeholder="Description"
-          value={description}
-          onChange={(e) => setDescription(e.target.value)}
-          style={{ padding: 8, marginRight: 8, width: 250 }}
-        />
-        <select
-          aria-label="Owner"
-          value={ownerId}
-          onChange={(e) => setOwnerId(e.target.value)}
-          style={{ padding: 8, marginRight: 8 }}
-        >
-          <option value="">{editingId ? "Keep current owner" : "Owner: me"}</option>
-          {users.map((u) => (
-            <option key={u._id} value={u._id}>
-              {u.name} ({u.email})
-            </option>
-          ))}
-        </select>
-        <button type="submit" disabled={saving} style={{ padding: 8 }}>
-          {saving ? "Saving..." : editingId ? "Update" : "Add project"}
-        </button>
-        {editingId && (
-          <button type="button" onClick={resetForm} style={{ padding: 8, marginLeft: 8 }}>
-            Cancel
-          </button>
-        )}
-      </form>
+      <Alerts error={error} notice={notice} />
 
-      {error && <p style={{ color: "crimson" }}>{error}</p>}
+      <section className="card">
+        <h2>{editingId ? "Edit project" : "New project"}</h2>
+        <form onSubmit={handleSubmit} className="form-grid">
+          <label className="field">
+            Name
+            <input value={name} onChange={(e) => setName(e.target.value)} required />
+          </label>
+          <label className="field wide">
+            Description
+            <input value={description} onChange={(e) => setDescription(e.target.value)} />
+          </label>
+          <label className="field">
+            Owner
+            <select value={ownerId} onChange={(e) => setOwnerId(e.target.value)}>
+              <option value="">{editingId ? "Keep current owner" : "Me"}</option>
+              {users.map((u) => (
+                <option key={u._id} value={u._id}>
+                  {u.name} ({u.email})
+                </option>
+              ))}
+            </select>
+          </label>
+          <div className="actions">
+            <button type="submit" disabled={saving} className="btn primary">
+              {saving ? "Saving..." : editingId ? "Save changes" : "Add project"}
+            </button>
+            {editingId && (
+              <button type="button" onClick={resetForm} className="btn">
+                Cancel
+              </button>
+            )}
+          </div>
+        </form>
+      </section>
 
-      {loading ? (
-        <p>Loading...</p>
-      ) : projects.length === 0 ? (
-        <p>No projects yet. Create your first one above.</p>
-      ) : (
-        <table style={{ borderCollapse: "collapse", width: "100%" }}>
-          <thead>
-            <tr style={{ background: "#eee", textAlign: "left" }}>
-              <th style={{ padding: 8 }}>Name</th>
-              <th style={{ padding: 8 }}>Description</th>
-              <th style={{ padding: 8 }}>Owner</th>
-              <th style={{ padding: 8 }}>Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            {projects.map((p) => (
-              <tr key={p._id} style={{ borderBottom: "1px solid #ddd" }}>
-                <td style={{ padding: 8 }}>{p.name}</td>
-                <td style={{ padding: 8 }}>{p.description}</td>
-                <td style={{ padding: 8 }}>{ownerName(p.owner)}</td>
-                <td style={{ padding: 8 }}>
-                  <button onClick={() => startEdit(p)} style={{ marginRight: 8 }}>
-                    Edit
-                  </button>
-                  <button onClick={() => handleDelete(p._id)}>Delete</button>
-                </td>
+      <section className="card">
+        <h2>All projects ({projects.length})</h2>
+        {loading ? (
+          <p className="empty">Loading...</p>
+        ) : projects.length === 0 ? (
+          <p className="empty">No projects yet. Create your first one above.</p>
+        ) : (
+          <table className="table">
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>Description</th>
+                <th>Owner</th>
+                <th aria-label="Actions" />
               </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
+            </thead>
+            <tbody>
+              {projects.map((p) => (
+                <tr key={p._id}>
+                  <td><strong>{p.name}</strong></td>
+                  <td data-label="Description">{p.description || "—"}</td>
+                  <td data-label="Owner">{ownerName(p.owner)}</td>
+                  <td>
+                    <div className="actions">
+                      <button onClick={() => startEdit(p)} className="btn small">Edit</button>
+                      <button onClick={() => handleDelete(p._id)} className="btn small danger">Delete</button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </section>
     </div>
   );
 }

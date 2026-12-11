@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import api from "../api/axios";
+import Alerts from "../components/Alerts";
 
 function Login() {
   const [email, setEmail] = useState("");
@@ -33,35 +34,34 @@ function Login() {
   };
 
   return (
-    <div style={{ maxWidth: 360, margin: "80px auto", fontFamily: "sans-serif" }}>
-      <h2>TaskFlow Admin</h2>
+    <main className="login">
+      <div className="card">
+        <h1 className="page-title">TaskFlow Admin</h1>
+        <p className="page-sub">Sign in with an admin account.</p>
 
-      <form onSubmit={handleSubmit}>
-        <input
-          type="email"
-          placeholder="Email"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          required
-          style={{ width: "100%", padding: 10, marginBottom: 10 }}
-        />
+        <Alerts error={error} />
 
-        <input
-          type="password"
-          placeholder="Password"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          required
-          style={{ width: "100%", padding: 10, marginBottom: 10 }}
-        />
-
-        {error && <p style={{ color: "crimson" }}>{error}</p>}
-
-        <button type="submit" disabled={loading} style={{ width: "100%", padding: 10 }}>
-          {loading ? "Logging in..." : "Log in"}
-        </button>
-      </form>
-    </div>
+        <form onSubmit={handleSubmit}>
+          <label className="field">
+            Email
+            <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="email" />
+          </label>
+          <label className="field">
+            Password
+            <input
+              type="password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              required
+              autoComplete="current-password"
+            />
+          </label>
+          <button type="submit" disabled={loading} className="btn primary">
+            {loading ? "Logging in..." : "Log in"}
+          </button>
+        </form>
+      </div>
+    </main>
   );
 }
 

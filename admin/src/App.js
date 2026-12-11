@@ -6,14 +6,9 @@ import Projects from "./pages/Projects";
 import Tasks from "./pages/Tasks";
 import Users from "./pages/Users";
 
-const navStyle = ({ isActive }) => ({
-  color: isActive ? "#4ade80" : "#fff",
-  textDecoration: "none",
-  fontWeight: isActive ? "bold" : "normal",
-});
-
 function Sidebar() {
   const navigate = useNavigate();
+  const user = JSON.parse(localStorage.getItem("user") || "null");
 
   const handleLogout = () => {
     localStorage.removeItem("token");
@@ -22,39 +17,30 @@ function Sidebar() {
   };
 
   return (
-    <div style={{
-      width: "220px",
-      background: "#1a1a2e",
-      color: "#fff",
-      height: "100vh",
-      padding: "20px",
-      position: "fixed",
-    }}>
-      <h2 style={{ marginBottom: "30px" }}>TaskFlow</h2>
-      <nav style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
-        <NavLink to="/" end style={navStyle}>Dashboard</NavLink>
-        <NavLink to="/projects" style={navStyle}>Projects</NavLink>
-        <NavLink to="/tasks" style={navStyle}>Tasks</NavLink>
-        <NavLink to="/users" style={navStyle}>Users</NavLink>
-        <button
-          onClick={handleLogout}
-          style={{ marginTop: 30, padding: 8, cursor: "pointer" }}
-        >
-          Log out
-        </button>
+    <aside className="sidebar">
+      <div className="brand">TaskFlow</div>
+      <nav className="nav">
+        <NavLink to="/" end>Dashboard</NavLink>
+        <NavLink to="/projects">Projects</NavLink>
+        <NavLink to="/tasks">Tasks</NavLink>
+        <NavLink to="/users">Users</NavLink>
       </nav>
-    </div>
+      <div className="account">
+        <span>Signed in as {user?.name}</span>
+        <button onClick={handleLogout} className="btn ghost">Log out</button>
+      </div>
+    </aside>
   );
 }
 
 function AdminLayout() {
   return (
-    <div style={{ display: "flex" }}>
+    <>
       <Sidebar />
-      <div style={{ marginLeft: "220px", padding: "30px", width: "100%" }}>
+      <main className="main">
         <Outlet />
-      </div>
-    </div>
+      </main>
+    </>
   );
 }
 

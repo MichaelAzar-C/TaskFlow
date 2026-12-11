@@ -32,8 +32,11 @@ async function main() {
   const existing = await User.findOne({ email });
 
   if (existing) {
-    await User.updateOne({ _id: existing._id }, { role: "admin" });
-    console.log(`${email} is now an admin. Password unchanged.`);
+    const newPassword = await askHidden("New password (hidden, press Enter to keep the current one): ");
+    existing.role = "admin";
+    if (newPassword) existing.password = newPassword; // validated and hashed on save
+    await existing.save();
+    console.log(`${email} is an admin. Password ${newPassword ? "updated" : "unchanged"}.`);
     return;
   }
 
