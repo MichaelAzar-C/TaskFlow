@@ -4,6 +4,7 @@ import Login from "./pages/Login";
 import Dashboard from "./pages/Dashboard";
 import Projects from "./pages/Projects";
 import Tasks from "./pages/Tasks";
+import Users from "./pages/Users";
 
 const navStyle = ({ isActive }) => ({
   color: isActive ? "#4ade80" : "#fff",
@@ -34,6 +35,7 @@ function Sidebar() {
         <NavLink to="/" end style={navStyle}>Dashboard</NavLink>
         <NavLink to="/projects" style={navStyle}>Projects</NavLink>
         <NavLink to="/tasks" style={navStyle}>Tasks</NavLink>
+        <NavLink to="/users" style={navStyle}>Users</NavLink>
         <button
           onClick={handleLogout}
           style={{ marginTop: 30, padding: 8, cursor: "pointer" }}
@@ -66,10 +68,11 @@ function App() {
           <Route path="/" element={<Dashboard />} />
           <Route path="/projects" element={<Projects />} />
           <Route path="/tasks" element={<Tasks />} />
+          <Route path="/users" element={<Users />} />
         </Route>
       </Routes>
     </BrowserRouter>
   );
 }
 
-export default App;
+export default App;

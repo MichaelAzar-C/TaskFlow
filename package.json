@@ -4,6 +4,7 @@
   "description": "TaskFlow — a full-stack project & task management platform built during the Compu-Vision Full-Stack Web Development Internship.",
   "main": "server.js",
   "scripts": {
+    "create-admin": "node scripts/create-admin.js",
     "dev": "nodemon server.js",
     "start": "node server.js"
   },

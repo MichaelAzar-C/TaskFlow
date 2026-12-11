@@ -3,11 +3,11 @@ const Task = require("../models/Task");
 const Project = require("../models/Project");
 const handleError = require("../utils/handleError");
 
-// Helper: does this user own the project the task belongs to?
-const ownsProject = async (projectId, userId) => {
+// Helper: admins can view every task, members only those in their own projects
+const canViewProject = async (projectId, user) => {
+  if (user.role === "admin") return true;
   const project = await Project.findById(projectId);
-  if (!project) return false;
-  return project.owner?.toString() === userId.toString();
+  return project?.owner?.toString() === user._id.toString();
 };
 
 // CREATE a task
@@ -23,8 +23,8 @@ exports.createTask = async (req, res) => {
       return res.status(400).json({ message: "Invalid project" });
     }
 
-    if (!(await ownsProject(project, req.user._id))) {
-      return res.status(403).json({ message: "Forbidden" });
+    if (!(await Project.exists({ _id: project }))) {
+      return res.status(404).json({ message: "Project not found" });
     }
 
     const task = await Task.create({ title, description, status, project, assignee });
@@ -34,13 +34,16 @@ exports.createTask = async (req, res) => {
   }
 };
 
-// READ all tasks in the user's projects
+// READ all tasks (admin) or those in the user's own projects (member)
 exports.getTasks = async (req, res) => {
   try {
-    const myProjects = await Project.find({ owner: req.user._id }).select("_id");
-    const ids = myProjects.map((p) => p._id);
+    let filter = {};
+    if (req.user.role !== "admin") {
+      const myProjects = await Project.find({ owner: req.user._id }).select("_id");
+      filter = { project: { $in: myProjects.map((p) => p._id) } };
+    }
 
-    const tasks = await Task.find({ project: { $in: ids } })
+    const tasks = await Task.find(filter)
       .populate("project", "name")
       .populate("assignee", "name email");
 
@@ -59,7 +62,7 @@ exports.getTaskById = async (req, res) => {
 
     if (!task) return res.status(404).json({ message: "Task not found" });
 
-    if (!(await ownsProject(task.project?._id, req.user._id))) {
+    if (!(await canViewProject(task.project?._id, req.user))) {
       return res.status(403).json({ message: "Forbidden" });
     }
 
@@ -74,10 +77,6 @@ exports.updateTask = async (req, res) => {
   try {
     const task = await Task.findById(req.params.id);
     if (!task) return res.status(404).json({ message: "Task not found" });
-
-    if (!(await ownsProject(task.project, req.user._id))) {
-      return res.status(403).json({ message: "Forbidden" });
-    }
 
     if (req.body.title !== undefined) task.title = req.body.title;
     if (req.body.description !== undefined) task.description = req.body.description;
@@ -96,10 +95,6 @@ exports.deleteTask = async (req, res) => {
   try {
     const task = await Task.findById(req.params.id);
     if (!task) return res.status(404).json({ message: "Task not found" });
-
-    if (!(await ownsProject(task.project, req.user._id))) {
-      return res.status(403).json({ message: "Forbidden" });
-    }
 
     await task.deleteOne();
     res.status(200).json({ message: "Task deleted" });

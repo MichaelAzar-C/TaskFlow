@@ -7,13 +7,13 @@ const {
   updateProject,
   deleteProject,
 } = require("../controllers/projectController");
-const { protect } = require("../middleware/auth");
+const { protect, requireAdmin } = require("../middleware/auth");
 const validateObjectId = require("../middleware/validateObjectId");
 
-router.post("/", protect, createProject);
+router.post("/", protect, requireAdmin, createProject);
 router.get("/", protect, getProjects);
 router.get("/:id", protect, validateObjectId, getProjectById);
-router.put("/:id", protect, validateObjectId, updateProject);
-router.delete("/:id", protect, validateObjectId, deleteProject);
+router.put("/:id", protect, requireAdmin, validateObjectId, updateProject);
+router.delete("/:id", protect, requireAdmin, validateObjectId, deleteProject);
 
-module.exports = router;
+module.exports = router;

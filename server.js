@@ -7,6 +7,7 @@ const connectDB = require("./src/db");
 const authRoutes = require("./src/routes/authRoutes");
 const projectRoutes = require("./src/routes/projectRoutes");
 const taskRoutes = require("./src/routes/taskRoutes");
+const userRoutes = require("./src/routes/userRoutes");
 const { authLimiter, apiLimiter } = require("./src/middleware/rateLimiter");
 
 const app = express();
@@ -45,6 +46,7 @@ app.get("/", (req, res) => {
 app.use("/api/auth", authLimiter, authRoutes);
 app.use("/api/projects", apiLimiter, projectRoutes);
 app.use("/api/tasks", apiLimiter, taskRoutes);
+app.use("/api/users", apiLimiter, userRoutes);
 
 // Unknown routes: JSON 404 instead of Express's default HTML page
 app.use((req, res) => {

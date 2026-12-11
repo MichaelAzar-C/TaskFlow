@@ -413,6 +413,18 @@ The public site opens on `http://localhost:3001`.
 Go to `http://localhost:3001/register` and sign up. The same credentials work on the admin
 dashboard at `http://localhost:3000/login`, where you can create projects and tasks.
 
+### Create an admin account
+
+From the project root, with `MONGO_URI` set in `.env`:
+
+```bash
+npm run create-admin
+```
+
+Enter an email. A new email creates an admin account (you are asked for a name and password);
+an existing account is promoted to `admin` and keeps its password. Credentials are typed at the
+prompt and never stored in the repository.
+
 ### Testing the API with Postman
 
 Import `docs/TaskFlow API.postman_collection.json` and `docs/TaskFlow Local.postman_environment.json`,

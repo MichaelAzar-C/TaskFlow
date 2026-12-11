@@ -16,8 +16,14 @@ function Login() {
 
     try {
       const res = await api.post("/auth/login", { email, password });
+      // Members are refused here; the API enforces the same rule on every change
+      if (res.data.role !== "admin") {
+        setError("Admins only. Use the public site to view your projects.");
+        return;
+      }
+
       localStorage.setItem("token", res.data.token);
-      localStorage.setItem("user", JSON.stringify({ name: res.data.name }));
+      localStorage.setItem("user", JSON.stringify({ name: res.data.name, role: res.data.role }));
       navigate("/", { replace: true });
     } catch (err) {
       setError(err.response?.data?.message || "Login failed");
@@ -59,4 +65,4 @@ function Login() {
   );
 }
 
-export default Login;
+export default Login;

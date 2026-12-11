@@ -1,17 +1,30 @@
 const Project = require("../models/Project");
 const Task = require("../models/Task");
+const User = require("../models/User");
+const mongoose = require("mongoose");
 const handleError = require("../utils/handleError");
 
-// Helper: is the logged-in user the owner of this project?
-const isOwner = (project, user) => project.owner.toString() === user._id.toString();
+// Helper: admins can view every project, members only their own
+const canView = (project, user) =>
+  user.role === "admin" || project.owner?.toString() === user._id.toString();
+
+// Helper: is this the ID of an existing user?
+const userExists = async (id) =>
+  mongoose.Types.ObjectId.isValid(id) && Boolean(await User.exists({ _id: id }));
 
 // CREATE a project
 exports.createProject = async (req, res) => {
   try {
+    // Admin-only route: the admin may create a project for another user
+    const owner = req.body.owner || req.user._id;
+    if (req.body.owner && !(await userExists(owner))) {
+      return res.status(400).json({ message: "Invalid owner" });
+    }
+
     const project = await Project.create({
       name: req.body.name,
       description: req.body.description,
-      owner: req.user._id, // from the verified token, never from the body
+      owner,
     });
     res.status(201).json(project);
   } catch (error) {
@@ -19,10 +32,11 @@ exports.createProject = async (req, res) => {
   }
 };
 
-// READ all projects owned by the logged-in user
+// READ all projects (admin) or the logged-in user's own (member)
 exports.getProjects = async (req, res) => {
   try {
-    const projects = await Project.find({ owner: req.user._id });
+    const filter = req.user.role === "admin" ? {} : { owner: req.user._id };
+    const projects = await Project.find(filter);
     res.status(200).json(projects);
   } catch (error) {
     handleError(res, error);
@@ -35,7 +49,7 @@ exports.getProjectById = async (req, res) => {
     const project = await Project.findById(req.params.id);
     if (!project) return res.status(404).json({ message: "Project not found" });
 
-    if (!isOwner(project, req.user)) {
+    if (!canView(project, req.user)) {
       return res.status(403).json({ message: "Forbidden" });
     }
 
@@ -51,10 +65,12 @@ exports.updateProject = async (req, res) => {
     const project = await Project.findById(req.params.id);
     if (!project) return res.status(404).json({ message: "Project not found" });
 
-    if (!isOwner(project, req.user)) {
-      return res.status(403).json({ message: "Forbidden" });
+    if (req.body.owner !== undefined) {
+      if (!(await userExists(req.body.owner))) {
+        return res.status(400).json({ message: "Invalid owner" });
+      }
+      project.owner = req.body.owner;
     }
-
     if (req.body.name !== undefined) project.name = req.body.name;
     if (req.body.description !== undefined) project.description = req.body.description;
 
@@ -70,10 +86,6 @@ exports.deleteProject = async (req, res) => {
   try {
     const project = await Project.findById(req.params.id);
     if (!project) return res.status(404).json({ message: "Project not found" });
-
-    if (!isOwner(project, req.user)) {
-      return res.status(403).json({ message: "Forbidden" });
-    }
 
     // Tasks first, so a failure part-way never leaves orphaned tasks behind
     await Task.deleteMany({ project: project._id });

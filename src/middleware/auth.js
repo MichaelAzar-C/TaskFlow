@@ -24,3 +24,11 @@ exports.protect = async (req, res, next) => {
     res.status(401).json({ message: "Not authorized" });
   }
 };
+
+// Use after protect: only admins may continue
+exports.requireAdmin = (req, res, next) => {
+  if (req.user.role !== "admin") {
+    return res.status(403).json({ message: "Admins only" });
+  }
+  next();
+};

@@ -7,13 +7,13 @@ const {
   updateTask,
   deleteTask,
 } = require("../controllers/taskController");
-const { protect } = require("../middleware/auth");
+const { protect, requireAdmin } = require("../middleware/auth");
 const validateObjectId = require("../middleware/validateObjectId");
 
-router.post("/", protect, createTask);
+router.post("/", protect, requireAdmin, createTask);
 router.get("/", protect, getTasks);
 router.get("/:id", protect, validateObjectId, getTaskById);
-router.put("/:id", protect, validateObjectId, updateTask);
-router.delete("/:id", protect, validateObjectId, deleteTask);
+router.put("/:id", protect, requireAdmin, validateObjectId, updateTask);
+router.delete("/:id", protect, requireAdmin, validateObjectId, deleteTask);
 
-module.exports = router;
+module.exports = router;

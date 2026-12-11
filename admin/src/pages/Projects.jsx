@@ -9,6 +9,8 @@ function Projects() {
   // form state
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
+  const [ownerId, setOwnerId] = useState("");
+  const [users, setUsers] = useState([]);
   const [editingId, setEditingId] = useState(null);
   const [saving, setSaving] = useState(false);
 
@@ -27,11 +29,19 @@ function Projects() {
 
   useEffect(() => {
     loadProjects();
+    // Needed for the owner dropdown and column
+    api
+      .get("/users")
+      .then((res) => setUsers(res.data))
+      .catch((err) => setError(err.response?.data?.message || "Could not load users"));
   }, []);
+
+  const ownerName = (id) => users.find((u) => u._id === id)?.name || "Unknown";
 
   const resetForm = () => {
     setName("");
     setDescription("");
+    setOwnerId("");
     setEditingId(null);
   };
 
@@ -47,17 +57,15 @@ function Projects() {
     setSaving(true);
     setError("");
 
+    const body = { name: trimmedName, description: description.trim() };
+    // Left empty, the API keeps the current owner (or uses you for a new project)
+    if (ownerId) body.owner = ownerId;
+
     try {
       if (editingId) {
-        await api.put(`/projects/${editingId}`, {
-          name: trimmedName,
-          description: description.trim(),
-        });
+        await api.put(`/projects/${editingId}`, body);
       } else {
-        await api.post("/projects", {
-          name: trimmedName,
-          description: description.trim(),
-        });
+        await api.post("/projects", body);
       }
       resetForm();
       await loadProjects();
@@ -72,6 +80,7 @@ function Projects() {
     setEditingId(project._id);
     setName(project.name);
     setDescription(project.description || "");
+    setOwnerId(users.some((u) => u._id === project.owner) ? project.owner : "");
     setError("");
   };
 
@@ -104,6 +113,19 @@ function Projects() {
           onChange={(e) => setDescription(e.target.value)}
           style={{ padding: 8, marginRight: 8, width: 250 }}
         />
+        <select
+          aria-label="Owner"
+          value={ownerId}
+          onChange={(e) => setOwnerId(e.target.value)}
+          style={{ padding: 8, marginRight: 8 }}
+        >
+          <option value="">{editingId ? "Keep current owner" : "Owner: me"}</option>
+          {users.map((u) => (
+            <option key={u._id} value={u._id}>
+              {u.name} ({u.email})
+            </option>
+          ))}
+        </select>
         <button type="submit" disabled={saving} style={{ padding: 8 }}>
           {saving ? "Saving..." : editingId ? "Update" : "Add project"}
         </button>
@@ -126,6 +148,7 @@ function Projects() {
             <tr style={{ background: "#eee", textAlign: "left" }}>
               <th style={{ padding: 8 }}>Name</th>
               <th style={{ padding: 8 }}>Description</th>
+              <th style={{ padding: 8 }}>Owner</th>
               <th style={{ padding: 8 }}>Actions</th>
             </tr>
           </thead>
@@ -134,6 +157,7 @@ function Projects() {
               <tr key={p._id} style={{ borderBottom: "1px solid #ddd" }}>
                 <td style={{ padding: 8 }}>{p.name}</td>
                 <td style={{ padding: 8 }}>{p.description}</td>
+                <td style={{ padding: 8 }}>{ownerName(p.owner)}</td>
                 <td style={{ padding: 8 }}>
                   <button onClick={() => startEdit(p)} style={{ marginRight: 8 }}>
                     Edit
@@ -149,4 +173,4 @@ function Projects() {
   );
 }
 
-export default Projects;
+export default Projects;
