@@ -63,51 +63,58 @@ export default function RegisterPage() {
   };
 
   return (
-    <main className="mx-auto max-w-sm px-6 py-20">
-      <h1 className="text-2xl font-bold">Create your account</h1>
-      <p className="mt-2 text-sm text-gray-600">
-        Already have one?{" "}
-        <Link href="/login" className="underline">
-          Log in
-        </Link>
-      </p>
+    <main className="mx-auto max-w-md px-6 py-16">
+      <div className="card p-8">
+        <h1 className="text-2xl font-bold">Create your account</h1>
+        <p className="mt-2 text-sm text-slate-600">
+          Already have one?{" "}
+          <Link href="/login" className="font-semibold text-brand underline">
+            Log in
+          </Link>
+        </p>
 
-      <form onSubmit={handleSubmit} className="mt-8 space-y-4">
-        <input
-          type="text"
-          placeholder="Name"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          required
-          className="w-full rounded-md border border-gray-300 px-4 py-2"
-        />
-        <input
-          type="email"
-          placeholder="Email"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          required
-          className="w-full rounded-md border border-gray-300 px-4 py-2"
-        />
-        <input
-          type="password"
-          placeholder="Password (8+ characters)"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          required
-          className="w-full rounded-md border border-gray-300 px-4 py-2"
-        />
+        <form onSubmit={handleSubmit} className="mt-6 space-y-4">
+          <label className="field">
+            Name
+            <input
+              type="text"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              required
+              autoComplete="name"
+              className="input"
+            />
+          </label>
+          <label className="field">
+            Email
+            <input
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              required
+              autoComplete="email"
+              className="input"
+            />
+          </label>
+          <label className="field">
+            Password (8+ characters)
+            <input
+              type="password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              required
+              autoComplete="new-password"
+              className="input"
+            />
+          </label>
 
-        {error && <p className="text-sm text-red-600">{error}</p>}
+          {error && <p className="alert-error" role="alert">{error}</p>}
 
-        <button
-          type="submit"
-          disabled={loading}
-          className="w-full rounded-md bg-gray-900 px-4 py-2 text-white hover:bg-gray-700 disabled:opacity-50"
-        >
-          {loading ? "Creating account..." : "Create account"}
-        </button>
-      </form>
+          <button type="submit" disabled={loading} className="btn btn-primary w-full">
+            {loading ? "Creating account..." : "Create account"}
+          </button>
+        </form>
+      </div>
     </main>
   );
 }
