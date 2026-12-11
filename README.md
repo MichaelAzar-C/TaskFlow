@@ -24,10 +24,21 @@ them on the public site, which is read-only.
   <img alt="JWT" src="https://img.shields.io/badge/JWT-000000?style=flat&logo=jsonwebtokens&logoColor=white">
 </p>
 
+## Live demo
+
+| Part | Address |
+| --- | --- |
+| Public site | https://taskflow-kappa-fawn.vercel.app |
+| Admin dashboard (admin accounts only) | https://task-flow-one-flame.vercel.app |
+| API | https://taskflow-api-xgw0.onrender.com |
+
+The API runs on Render's free plan and sleeps when idle, so the first request can take about a minute.
+
 ---
 
 ## Table of contents
 
+- [Live demo](#live-demo)
 - [Features](#features)
 - [Tech stack](#tech-stack)
 - [Architecture](#architecture)
@@ -674,7 +685,7 @@ Deliberate trade-offs for a four-week project, and what production would do inst
 - [x] **Cascading deletes** — remove a project's tasks along with the project
 - [x] **Server-side validation** plus a centralised error handler
 - [x] **Token expiry handling** — auto-logout on a `401`
-- [ ] **Deployment** — API, both front ends and the database online
+- [x] **Deployment** — API, both front ends and the database online
 - [ ] **Assignee picker** — `Task.assignee` is modelled but not yet settable from the dashboard
 - [x] **Role-based access** — admins manage everything, members view their own work
 - [ ] **Team membership** — share a project with other users instead of strict single ownership
